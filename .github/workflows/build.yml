@@ -1,0 +1,39 @@
+# ZoneMatch - build the OpenFX bundle on every push (Windows).
+# The artifact is the unsigned bundle; signing will be added once approved.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Check bundle
+        shell: pwsh
+        run: |
+          $ofx = 'build/bundle/ZoneMatch.ofx.bundle/Contents/Win64/ZoneMatch.ofx'
+          if (-not (Test-Path $ofx)) { throw "Bundle missing: $ofx" }
+          Get-Item $ofx | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZoneMatch.ofx.bundle-windows
+          path: build/bundle/
+          if-no-files-found: error
